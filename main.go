@@ -24,21 +24,16 @@ type AuthConfigResult struct {
 	Path   string
 }
 
-func loadAuthConfig() (AuthConfigResult, error) {
+func loadAuthConfigFromDir(dir string) (AuthConfigResult, error) {
 	possiblePaths := []string{}
 
 	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
 		possiblePaths = append(possiblePaths, filepath.Join(xdg, "opencode/auth.json"))
 	}
 
-	home, err := os.UserHomeDir()
-	if err != nil {
-		println(err)
-	}
-
 	possiblePaths = append(possiblePaths,
-		filepath.Join(home, ".local/share/opencode/auth.json"),
-		filepath.Join(home, "Library/Application Support/opencode/auth.json"),
+		filepath.Join(dir, ".local/share/opencode/auth.json"),
+		filepath.Join(dir, "Library/Application Support/opencode/auth.json"),
 	)
 
 	for i, p := range possiblePaths {
@@ -52,7 +47,6 @@ func loadAuthConfig() (AuthConfigResult, error) {
 		}
 		var config AuthConfig
 		if err := json.Unmarshal(data, &config); err != nil {
-			// JSON je neispravan → ignoriraj i nastavi dalje
 			continue
 		}
 
@@ -65,7 +59,11 @@ func loadAuthConfig() (AuthConfigResult, error) {
 }
 
 func main() {
-	rez, err := loadAuthConfig()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	rez, err := loadAuthConfigFromDir(home)
 	if err != nil {
 		return
 	}
@@ -74,7 +72,7 @@ func main() {
 		fmt.Printf("  Type: %s\n", v.Type)
 		fmt.Printf("  Key: %s\n", v.Key)
 		fmt.Printf("  Refresh: %s\n", v.Refresh)
-		fmt.Printf("  Expires: %s\n", v.Expires)
+		fmt.Printf("  Expires: %d\n", v.Expires)
 		fmt.Printf("  AccountId: %s\n", v.AccountID)
 		fmt.Printf("  Expires: %s\n", v.AccountID)
 		fmt.Printf("  Access: %s\n", v.Access)

@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/imim77/ai-usage/internal/providers"
+	"github.com/joho/godotenv"
 )
 
 type AuthConfig map[string]ProviderConfig
@@ -36,10 +39,6 @@ func loadAuthConfigFromDir(dir string) (AuthConfigResult, error) {
 		filepath.Join(dir, "Library/Application Support/opencode/auth.json"),
 	)
 
-	for i, p := range possiblePaths {
-		fmt.Printf("%d: %s\n", i, p)
-	}
-
 	for _, configPath := range possiblePaths {
 		data, err := os.ReadFile(configPath)
 		if err != nil {
@@ -59,23 +58,23 @@ func loadAuthConfigFromDir(dir string) (AuthConfigResult, error) {
 }
 
 func main() {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	godotenv.Load()
+
+	workspaceId := os.Getenv("WORKSPACE_ID")
+	authCookie := os.Getenv("AUTH_COOKIE")
+
+	if workspaceId == "" || authCookie == "" {
+		fmt.Println("WORKSPACE_ID and AUTH_COOKIE must be set in .env file")
 		return
 	}
-	rez, err := loadAuthConfigFromDir(home)
+
+	opencodeProvider := providers.NewOpencodeGo(workspaceId, authCookie)
+
+	result, err := opencodeProvider.FetchUsage()
 	if err != nil {
+		fmt.Printf("error fetching usage: %s\n", err)
 		return
 	}
-	for k, v := range rez.Config {
-		fmt.Printf("Provider: %s\n", k)
-		fmt.Printf("  Type: %s\n", v.Type)
-		fmt.Printf("  Key: %s\n", v.Key)
-		fmt.Printf("  Refresh: %s\n", v.Refresh)
-		fmt.Printf("  Expires: %d\n", v.Expires)
-		fmt.Printf("  AccountId: %s\n", v.AccountID)
-		fmt.Printf("  Expires: %s\n", v.AccountID)
-		fmt.Printf("  Access: %s\n", v.Access)
-		fmt.Println()
-	}
+
+	fmt.Printf("usage response: %s\n", result)
 }

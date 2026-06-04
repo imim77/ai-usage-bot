@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/imim77/ai-usage/internal"
+	"github.com/imim77/ai-usage/internal/logger"
 	"github.com/imim77/ai-usage/internal/providers"
 	"github.com/joho/godotenv"
 )
@@ -78,39 +79,36 @@ func main() {
 	authCookie := os.Getenv("AUTH_COOKIE")
 
 	if workspaceId == "" || authCookie == "" {
-		fmt.Println("WORKSPACE_ID and AUTH_COOKIE must be set in .env file")
-		return
+		logger.Fatal().Msg("WORKSPACE_ID and AUTH_COOKIE must be set in .env file")
 	}
 
 	opencodeProvider := providers.NewOpencodeGo(workspaceId, authCookie)
 
 	result, err := opencodeProvider.FetchUsage()
 	if err != nil {
-		fmt.Printf("error fetching usage: %s\n", err)
-		return
+		logger.Fatal().Err(err).Msg("error fetching usage")
 	}
 
 	html := string(result)
 
 	pageData, err := internal.ExtractPageData(html)
 	if err != nil {
-		fmt.Printf("error extracting page data: %s\n", err)
-		return
+		logger.Fatal().Err(err).Msg("error extracting page data")
 	}
 
 	if pageData.RollingUsage != nil {
-		fmt.Printf("rolling usage (5h): %.1f%% (resets in %s)\n", pageData.RollingUsage.UsagePercent, formatDuration(pageData.RollingUsage.ResetInSec))
+		logger.Info().Msgf("rolling usage (5h): %.1f%% (resets in %s)", pageData.RollingUsage.UsagePercent, formatDuration(pageData.RollingUsage.ResetInSec))
 	} else {
-		fmt.Printf("rolling usage (5h): not available\n")
+		logger.Info().Msg("rolling usage (5h): not available")
 	}
 	if pageData.WeeklyUsage != nil {
-		fmt.Printf("weekly usage: %.1f%% (resets in %s)\n", pageData.WeeklyUsage.UsagePercent, formatDuration(pageData.WeeklyUsage.ResetInSec))
+		logger.Info().Msgf("weekly usage: %.1f%% (resets in %s)", pageData.WeeklyUsage.UsagePercent, formatDuration(pageData.WeeklyUsage.ResetInSec))
 	} else {
-		fmt.Printf("weekly usage: not available\n")
+		logger.Info().Msg("weekly usage: not available")
 	}
 	if pageData.MonthlyUsageWindow != nil {
-		fmt.Printf("monthly usage: %.1f%% (resets in %s)\n", pageData.MonthlyUsageWindow.UsagePercent, formatDuration(pageData.MonthlyUsageWindow.ResetInSec))
+		logger.Info().Msgf("monthly usage: %.1f%% (resets in %s)", pageData.MonthlyUsageWindow.UsagePercent, formatDuration(pageData.MonthlyUsageWindow.ResetInSec))
 	} else {
-		fmt.Printf("monthly usage: not available\n")
+		logger.Info().Msg("monthly usage: not available")
 	}
 }

@@ -89,36 +89,27 @@ func main() {
 		fmt.Printf("error fetching usage: %s\n", err)
 		return
 	}
-	billing, err := internal.ExtractBillingData(string(result))
+
+	html := string(result)
+
+	pageData, err := internal.ExtractPageData(html)
 	if err != nil {
-		fmt.Printf("error extracting billing: %s\n", err)
+		fmt.Printf("error extracting page data: %s\n", err)
 		return
 	}
-	fmt.Printf("balance: $%.2f\n", billing.Balance)
-	if billing.MonthlyLimit != nil {
-		fmt.Printf("monthly limit: $%d\n", *billing.MonthlyLimit)
-	} else {
-		fmt.Printf("monthly limit: not set\n")
-	}
-	if billing.MonthlyUsage != nil {
-		fmt.Printf("monthly usage: $%d\n", *billing.MonthlyUsage)
-	} else {
-		fmt.Printf("monthly usage: not set\n")
-	}
-	fmt.Printf("payment method: ****%s\n", billing.PaymentMethodLast4)
 
-	if billing.RollingUsage != nil {
-		fmt.Printf("rolling usage (5h): %.1f%% (resets in %s)\n", billing.RollingUsage.UsagePercent, formatDuration(billing.RollingUsage.ResetInSec))
+	if pageData.RollingUsage != nil {
+		fmt.Printf("rolling usage (5h): %.1f%% (resets in %s)\n", pageData.RollingUsage.UsagePercent, formatDuration(pageData.RollingUsage.ResetInSec))
 	} else {
 		fmt.Printf("rolling usage (5h): not available\n")
 	}
-	if billing.WeeklyUsage != nil {
-		fmt.Printf("weekly usage: %.1f%% (resets in %s)\n", billing.WeeklyUsage.UsagePercent, formatDuration(billing.WeeklyUsage.ResetInSec))
+	if pageData.WeeklyUsage != nil {
+		fmt.Printf("weekly usage: %.1f%% (resets in %s)\n", pageData.WeeklyUsage.UsagePercent, formatDuration(pageData.WeeklyUsage.ResetInSec))
 	} else {
 		fmt.Printf("weekly usage: not available\n")
 	}
-	if billing.MonthlyUsageWindow != nil {
-		fmt.Printf("monthly usage: %.1f%% (resets in %s)\n", billing.MonthlyUsageWindow.UsagePercent, formatDuration(billing.MonthlyUsageWindow.ResetInSec))
+	if pageData.MonthlyUsageWindow != nil {
+		fmt.Printf("monthly usage: %.1f%% (resets in %s)\n", pageData.MonthlyUsageWindow.UsagePercent, formatDuration(pageData.MonthlyUsageWindow.ResetInSec))
 	} else {
 		fmt.Printf("monthly usage: not available\n")
 	}

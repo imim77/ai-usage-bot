@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
+	"github.com/imim77/ai-usage/internal"
 	"github.com/imim77/ai-usage/internal/providers"
 	"github.com/joho/godotenv"
 )
@@ -57,6 +59,18 @@ func loadAuthConfigFromDir(dir string) (AuthConfigResult, error) {
 	return AuthConfigResult{}, errors.New("could not find auth.json in any standard location")
 }
 
+func formatDuration(seconds int) string {
+	d := time.Duration(seconds) * time.Second
+	h := int(d.Hours())
+	m := int(d.Minutes()) % 60
+	if h > 24 {
+		days := h / 24
+		remainH := h % 24
+		return fmt.Sprintf("%d days %d hours", days, remainH)
+	}
+	return fmt.Sprintf("%d hours %d minutes", h, m)
+}
+
 func main() {
 	godotenv.Load()
 
@@ -75,6 +89,37 @@ func main() {
 		fmt.Printf("error fetching usage: %s\n", err)
 		return
 	}
+	billing, err := internal.ExtractBillingData(string(result))
+	if err != nil {
+		fmt.Printf("error extracting billing: %s\n", err)
+		return
+	}
+	fmt.Printf("balance: $%.2f\n", billing.Balance)
+	if billing.MonthlyLimit != nil {
+		fmt.Printf("monthly limit: $%d\n", *billing.MonthlyLimit)
+	} else {
+		fmt.Printf("monthly limit: not set\n")
+	}
+	if billing.MonthlyUsage != nil {
+		fmt.Printf("monthly usage: $%d\n", *billing.MonthlyUsage)
+	} else {
+		fmt.Printf("monthly usage: not set\n")
+	}
+	fmt.Printf("payment method: ****%s\n", billing.PaymentMethodLast4)
 
-	fmt.Printf("usage response: %s\n", result)
+	if billing.RollingUsage != nil {
+		fmt.Printf("rolling usage (5h): %.1f%% (resets in %s)\n", billing.RollingUsage.UsagePercent, formatDuration(billing.RollingUsage.ResetInSec))
+	} else {
+		fmt.Printf("rolling usage (5h): not available\n")
+	}
+	if billing.WeeklyUsage != nil {
+		fmt.Printf("weekly usage: %.1f%% (resets in %s)\n", billing.WeeklyUsage.UsagePercent, formatDuration(billing.WeeklyUsage.ResetInSec))
+	} else {
+		fmt.Printf("weekly usage: not available\n")
+	}
+	if billing.MonthlyUsageWindow != nil {
+		fmt.Printf("monthly usage: %.1f%% (resets in %s)\n", billing.MonthlyUsageWindow.UsagePercent, formatDuration(billing.MonthlyUsageWindow.ResetInSec))
+	} else {
+		fmt.Printf("monthly usage: not available\n")
+	}
 }

@@ -2,8 +2,10 @@ package messenger
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -55,21 +57,26 @@ func (t *TelegramBot) handleUsage(ctx context.Context, b *bot.Bot, update *model
 	if len(parts) < 2 {
 		b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
-			Text:   "Usage: /usage <provider>\nAvailable: opencode-go",
+			Text:   "Usage: /usage <provider>\nAvailable: opencode-go, openai",
 		})
 		return
 	}
 
-	provider := parts[1]
-	if provider != "opencode-go" {
+	var p internal.Provider
+	switch parts[1] {
+	case "opencode-go":
+		p = providers.NewOpencodeGo(t.workspaceID, t.authCookie)
+	case "openai":
+		p = providers.NewOpenAI()
+	default:
 		b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
-			Text:   "Unknown provider. Available: opencode-go",
+			Text:   "Unknown provider. Available: opencode-go, openai",
 		})
 		return
 	}
 
-	result, err := providers.NewOpencodeGo(t.workspaceID, t.authCookie).FetchUsage()
+	result, err := p.FetchUsage()
 	if err != nil {
 		logger.Error().Err(err).Msg("error fetching usage")
 		b.SendMessage(ctx, &bot.SendMessageParams{
@@ -79,24 +86,30 @@ func (t *TelegramBot) handleUsage(ctx context.Context, b *bot.Bot, update *model
 		return
 	}
 
-	pageData, err := internal.ExtractPageData(string(result))
-	if err != nil {
-		logger.Error().Err(err).Msg("error extracting page data")
-		b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: update.Message.Chat.ID,
-			Text:   "Error parsing usage data.",
-		})
-		return
+	var msg string
+	switch parts[1] {
+	case "opencode-go":
+		pageData, err := internal.ExtractPageData(string(result))
+		if err != nil {
+			logger.Error().Err(err).Msg("error extracting page data")
+			b.SendMessage(ctx, &bot.SendMessageParams{
+				ChatID: update.Message.Chat.ID,
+				Text:   "Error parsing usage data.",
+			})
+			return
+		}
+		msg = formatOpencodeMessage(pageData)
+	case "openai":
+		msg = formatOpenAIMessage(result)
 	}
 
-	msg := formatUsageMessage(pageData)
 	b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: update.Message.Chat.ID,
 		Text:   msg,
 	})
 }
 
-func formatUsageMessage(pd *internal.PageData) string {
+func formatOpencodeMessage(pd *internal.PageData) string {
 	var sb strings.Builder
 	sb.WriteString("📊 Usage Report (opencode-go)\n\n")
 
@@ -115,5 +128,38 @@ func formatUsageMessage(pd *internal.PageData) string {
 	} else {
 		sb.WriteString("🗓 Monthly: not available\n")
 	}
+	return sb.String()
+}
+
+func formatOpenAIMessage(data []byte) string {
+	var rl providers.CodexRateLimits
+	if err := json.Unmarshal(data, &rl); err != nil {
+		return "Error parsing OpenAI usage data."
+	}
+
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "📊 Usage Report (openai / %s)\n\n", rl.Model)
+
+	now := float64(time.Now().Unix())
+	if rl.FiveHourPct != nil {
+		resetStr := "unknown"
+		if rl.FiveHourResetsAt != nil {
+			resetStr = internal.FormatDuration(int(*rl.FiveHourResetsAt - now))
+		}
+		fmt.Fprintf(&sb, "⏱ Session (5h): %.1f%% (resets in %s)\n", *rl.FiveHourPct, resetStr)
+	} else {
+		sb.WriteString("⏱ Session (5h): not available\n")
+	}
+
+	if rl.SevenDayPct != nil {
+		resetStr := "unknown"
+		if rl.SevenDayResetsAt != nil {
+			resetStr = internal.FormatDuration(int(*rl.SevenDayResetsAt - now))
+		}
+		fmt.Fprintf(&sb, "📅 Weekly (7d): %.1f%% (resets in %s)\n", *rl.SevenDayPct, resetStr)
+	} else {
+		sb.WriteString("📅 Weekly (7d): not available\n")
+	}
+
 	return sb.String()
 }

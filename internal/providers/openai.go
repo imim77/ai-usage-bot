@@ -45,8 +45,6 @@ func (o *OpenAI) FetchUsage() ([]byte, error) {
 	return nil, fmt.Errorf("no codex rate limits found")
 }
 
-// --- SQLite ---
-
 func loadSQLiteRateLimits() *CodexRateLimits {
 	if _, err := os.Stat(codexLogsDB); err != nil {
 		return nil
@@ -119,8 +117,6 @@ func parseSQLiteRow(ts float64, body string) *CodexRateLimits {
 	}
 	return nil
 }
-
-// --- JSONL ---
 
 func loadJSONLRateLimits() *CodexRateLimits {
 	if _, err := os.Stat(codexSessionsDir); err != nil {
@@ -196,8 +192,6 @@ func extractRateLimits(path string) *CodexRateLimits {
 	}
 	return buildLimits(asMap(lastRL["primary"]), asMap(lastRL["secondary"]), "unknown", lastTS)
 }
-
-// --- Helpers ---
 
 func buildLimits(primary, secondary map[string]any, model, updatedAt string) *CodexRateLimits {
 	now := float64(time.Now().Unix())
